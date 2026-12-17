@@ -1082,9 +1082,7 @@ void AstCgOptionAssign::dumpJson(std::ostream& str) const {
 }
 AstClass* AstClass::baseMostClassp() {
     AstClass* basep = this;
-    while (basep->extendsp() && basep->extendsp()->classp()) {
-        basep = basep->extendsp()->classp();
-    }
+    while (AstClass* const superp = basep->superClassp()) basep = superp;
     return basep;
 }
 string AstClass::dtypeName(bool full) const {
@@ -1174,6 +1172,11 @@ bool AstClass::isClassExtendedFrom(const AstClass* refClassp, const AstClass* ba
 }
 bool AstClass::isClassRelated(const AstClass* ap, const AstClass* bp) {
     return isClassExtendedFrom(ap, bp) || isClassExtendedFrom(bp, ap);
+}
+AstClass* AstClass::superClassp() const {
+    // 'extends' precedes 'implements', so only the first entry can be it
+    const AstClassExtends* const extp = extendsp();
+    return (extp && !extp->isImplements()) ? extp->classp() : nullptr;
 }
 AstClass* AstClassExtends::classOrNullp() const {
     const AstNodeDType* const dtp = dtypep() ? dtypep() : childDTypep();

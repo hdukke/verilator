@@ -3510,6 +3510,9 @@ public:
     VBaseOverride baseOverride() const { return m_baseOverride; }
     // Return the lowest class extended from, or this class
     AstClass* baseMostClassp();
+    // Return the class extended from ('extends'), or nullptr. Unlike extendsp(), skips
+    // 'implements' entries, which come first when there is no 'extends'.
+    AstClass* superClassp() const;
     static bool isCacheableChild(const AstNode* nodep);
     // Iterates top level members of the class, taking into account inheritance (starting from the
     // root superclass). Note: after V3Scope, several children are moved under an AstScope and will

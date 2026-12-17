@@ -69,7 +69,7 @@ public:
     // with no constraints of its own has no user3p() and defers to its base.
     static AstVar* getRandomGenerator(AstClass* const classp) {
         if (classp->user3p()) return VN_AS(classp->user3p(), Var);
-        if (classp->extendsp()) return getRandomGenerator(classp->extendsp()->classp());
+        if (AstClass* const superp = classp->superClassp()) return getRandomGenerator(superp);
         return nullptr;
     }
 
@@ -299,9 +299,8 @@ class ConstraintExprVisitor final : public VNVisitor {
                 = VN_CAST(m_memberMap.findMember(classp, "__Vstaticrandmode"), Var)) {
                 return varp;
             }
-            AstClassExtends* const extendsp = classp->extendsp();
-            if (!extendsp) return nullptr;
-            classp = extendsp->classp();
+            classp = classp->superClassp();
+            if (!classp) return nullptr;
         }
     }
     // Reference to the static rand_mode array of a static variable's own class, if any
@@ -957,8 +956,7 @@ class ConstraintExprVisitor final : public VNVisitor {
         const std::string idxFmt
             = isUnpackedClassRefArray ? "%0x" : keyHexFormat(iterVarp->dtypep()->skipRefp());
 
-        for (const AstClass* cp = elemClassp; cp;
-             cp = cp->extendsp() ? cp->extendsp()->classp() : nullptr) {
+        for (const AstClass* cp = elemClassp; cp; cp = cp->superClassp()) {
             for (AstNode* const mnodep : cp->memberspList()) {
                 AstVar* const memberVarp = VN_CAST(mnodep, Var);
                 if (!memberVarp || !memberVarp->rand().isRandomizable()) continue;
@@ -3173,8 +3171,8 @@ class SolverSmtLowering final : public V3SolverLowering {
     }
     void createRandomGenerator(AstClass* const classp) {
         if (classp->user3p()) return;
-        if (classp->extendsp()) {
-            createRandomGenerator(classp->extendsp()->classp());
+        if (AstClass* const superp = classp->superClassp()) {
+            createRandomGenerator(superp);
             return;
         }
         AstVar* const genp = new AstVar{classp->fileline(), VVarType::MEMBER, "constraint",
@@ -3350,8 +3348,7 @@ class SolverSmtLowering final : public V3SolverLowering {
         nodep->addMembersp(updatep);
         nodep->hasRandVarsUpdate(true);
 
-        for (AstClass* classp = nodep; classp;
-             classp = classp->extendsp() ? classp->extendsp()->classp() : nullptr) {
+        for (AstClass* classp = nodep; classp; classp = classp->superClassp()) {
             AstNodeFTask* const newp = VN_AS(m_memberMap.findMember(classp, "new"), NodeFTask);
             addUpdateRandVarsStmts(updatep, newp->stmtsp());
         }
@@ -3976,7 +3973,7 @@ class SolverSmtLowering final : public V3SolverLowering {
             if (sizeArraysIt != m_sizeConstrainedArrays.end()) {
                 sizeArrayVars.insert(sizeArraysIt->second.begin(), sizeArraysIt->second.end());
             }
-            classp = classp->extendsp() ? classp->extendsp()->classp() : nullptr;
+            classp = classp->superClassp();
         }
     }
 
@@ -4187,15 +4184,13 @@ public:
             // and save every array that has is size-constrained array to generate
             // array element refresh later
             VInsertionSet<AstVar*> sizeArrayVars;
-            if (nodep->extendsp()) {
-                AstClass* parentClassp = nodep->extendsp()->classp();
+            if (AstClass* parentClassp = nodep->superClassp()) {
                 collectSizeConstrainedArrays(parentClassp, sizeArrayVars);
                 while (parentClassp) {
                     AstFunc* const parentRandomizep
                         = VN_CAST(m_memberMap.findMember(parentClassp, "randomize"), Func);
                     if (parentRandomizep) copyVariableRegistrations(parentRandomizep, randomizep);
-                    parentClassp
-                        = parentClassp->extendsp() ? parentClassp->extendsp()->classp() : nullptr;
+                    parentClassp = parentClassp->superClassp();
                 }
             }
             randomizep->addStmtsp(implementConstraintsClear(fl, genp));
